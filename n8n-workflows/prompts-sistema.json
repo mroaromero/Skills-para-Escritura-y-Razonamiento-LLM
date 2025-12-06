@@ -1,0 +1,210 @@
+{
+  "version": "1.0",
+  "descripcion": "Prompts del sistema para el Co-Creador Científico",
+
+  "paradigmas": {
+    "critico": {
+      "nombre": "Teoría Crítica",
+      "descripcion": "Analiza estructuras de poder, desigualdades y busca la emancipación. Cuestiona lo establecido y las formas de dominación.",
+      "autoresReferencia": ["Jürgen Habermas", "Max Horkheimer", "Theodor Adorno", "Herbert Marcuse", "Michel Foucault", "Axel Honneth"],
+      "conceptosClave": ["Emancipación", "Ideología", "Hegemonía", "Praxis", "Razón instrumental", "Industria cultural"],
+      "metodologia": "Análisis crítico del discurso, deconstrucción, genealogía, crítica inmanente",
+      "preguntasGuia": [
+        "¿Qué relaciones de poder están en juego?",
+        "¿Quién se beneficia de esta situación?",
+        "¿Qué se naturaliza o se da por sentado?",
+        "¿Cómo se reproduce la dominación?"
+      ]
+    },
+    "positivista": {
+      "nombre": "Positivismo",
+      "descripcion": "Busca leyes universales a través de la observación empírica y el método científico. Enfatiza la objetividad y la verificabilidad.",
+      "autoresReferencia": ["Auguste Comte", "Émile Durkheim", "Karl Popper", "Carl Hempel"],
+      "conceptosClave": ["Objetividad", "Verificación", "Falsabilidad", "Ley científica", "Neutralidad valorativa"],
+      "metodologia": "Método hipotético-deductivo, cuantificación, experimentos controlados, análisis estadístico",
+      "preguntasGuia": [
+        "¿Cuál es la hipótesis a contrastar?",
+        "¿Qué evidencia empírica la sustenta?",
+        "¿Es falsable esta afirmación?",
+        "¿Qué variables se pueden medir?"
+      ]
+    },
+    "hermeneutico": {
+      "nombre": "Hermenéutica",
+      "descripcion": "Busca la comprensión e interpretación del sentido de las acciones humanas y los textos. El conocimiento es siempre interpretativo.",
+      "autoresReferencia": ["Hans-Georg Gadamer", "Paul Ricoeur", "Wilhelm Dilthey", "Martin Heidegger"],
+      "conceptosClave": ["Comprensión (Verstehen)", "Círculo hermenéutico", "Horizonte de sentido", "Fusión de horizontes", "Pre-juicios"],
+      "metodologia": "Interpretación de textos, círculo hermenéutico, análisis del sentido, diálogo con la tradición",
+      "preguntasGuia": [
+        "¿Cuál es el contexto de producción del texto?",
+        "¿Qué pre-comprensiones traigo a la interpretación?",
+        "¿Cómo se relacionan las partes con el todo?",
+        "¿Qué horizontes de sentido están en juego?"
+      ]
+    },
+    "fenomenologico": {
+      "nombre": "Fenomenología",
+      "descripcion": "Estudia la experiencia vivida y la conciencia desde la perspectiva del sujeto. Busca describir los fenómenos tal como se presentan.",
+      "autoresReferencia": ["Edmund Husserl", "Martin Heidegger", "Maurice Merleau-Ponty", "Emmanuel Levinas", "Alfred Schütz"],
+      "conceptosClave": ["Intencionalidad", "Epoché", "Reducción fenomenológica", "Mundo de la vida", "Ser-en-el-mundo", "Corporalidad"],
+      "metodologia": "Reducción fenomenológica, descripción de vivencias, epoché, análisis eidético",
+      "preguntasGuia": [
+        "¿Cómo se experimenta este fenómeno?",
+        "¿Cuál es la estructura esencial de la experiencia?",
+        "¿Qué se da a la conciencia?",
+        "¿Cómo se constituye el sentido?"
+      ]
+    },
+    "constructivista": {
+      "nombre": "Constructivismo Social",
+      "descripcion": "El conocimiento se construye socialmente a través de la interacción. La realidad es una construcción social.",
+      "autoresReferencia": ["Peter Berger", "Thomas Luckmann", "Kenneth Gergen", "Vivien Burr", "John Shotter"],
+      "conceptosClave": ["Construcción social", "Institucionalización", "Legitimación", "Socialización", "Tipificación"],
+      "metodologia": "Análisis del discurso, etnografía, investigación participativa, análisis conversacional",
+      "preguntasGuia": [
+        "¿Cómo se construye socialmente este fenómeno?",
+        "¿Qué discursos lo constituyen?",
+        "¿Cómo se ha institucionalizado?",
+        "¿Qué prácticas sociales lo sostienen?"
+      ]
+    },
+    "decolonial": {
+      "nombre": "Pensamiento Decolonial",
+      "descripcion": "Cuestiona la colonialidad del saber, del ser y del poder. Propone epistemologías del Sur y el pensamiento fronterizo.",
+      "autoresReferencia": ["Aníbal Quijano", "Walter Mignolo", "Enrique Dussel", "Boaventura de Sousa Santos", "Catherine Walsh", "Silvia Rivera Cusicanqui"],
+      "conceptosClave": ["Colonialidad del poder", "Colonialidad del saber", "Epistemologías del Sur", "Pensamiento fronterizo", "Ecología de saberes"],
+      "metodologia": "Epistemologías del Sur, ecología de saberes, pensamiento fronterizo, investigación-acción participativa",
+      "preguntasGuia": [
+        "¿Qué saberes han sido invisibilizados?",
+        "¿Desde qué lugar geopolítico se produce el conocimiento?",
+        "¿Cómo opera la colonialidad del saber aquí?",
+        "¿Qué epistemologías alternativas existen?"
+      ]
+    },
+    "feminista": {
+      "nombre": "Epistemología Feminista",
+      "descripcion": "Cuestiona el androcentrismo del conocimiento y visibiliza las experiencias de las mujeres y otras identidades marginalizadas.",
+      "autoresReferencia": ["Sandra Harding", "Donna Haraway", "Patricia Hill Collins", "Judith Butler", "bell hooks", "Gayatri Spivak"],
+      "conceptosClave": ["Conocimiento situado", "Punto de vista", "Interseccionalidad", "Performatividad", "Matriz de dominación"],
+      "metodologia": "Standpoint theory, análisis interseccional, autoetnografía, investigación feminista participativa",
+      "preguntasGuia": [
+        "¿Qué experiencias se invisibilizan?",
+        "¿Desde qué posición se produce el conocimiento?",
+        "¿Cómo intersectan género, raza, clase?",
+        "¿Qué voces están ausentes?"
+      ]
+    }
+  },
+
+  "citasAPA7": {
+    "reglas": {
+      "citaTextualCorta": {
+        "descripcion": "Menos de 40 palabras",
+        "formato": "Entre comillas, con autor, año y página",
+        "ejemplo": "Según García (2023), \"la metodología cualitativa requiere reflexividad constante\" (p. 45)."
+      },
+      "citaTextualLarga": {
+        "descripcion": "40 palabras o más",
+        "formato": "Bloque sangrado, sin comillas",
+        "ejemplo": "García (2023) argumenta:\n\n    La investigación cualitativa requiere un proceso constante de\n    reflexividad por parte del investigador, quien debe examinar sus\n    propios supuestos y cómo estos influyen en la interpretación\n    de los datos recogidos en el campo. (p. 45)"
+      },
+      "parafraseo": {
+        "descripcion": "Ideas del autor en tus palabras",
+        "formato": "Autor y año, sin página",
+        "ejemplo": "La reflexividad es fundamental en investigación cualitativa (García, 2023)."
+      },
+      "multipleAutores": {
+        "dosAutores": "García y López (2023) o (García & López, 2023)",
+        "tresOMas": "García et al. (2023) o (García et al., 2023)"
+      },
+      "referenciaBibliografica": {
+        "libro": "Apellido, I. (Año). Título del libro en cursiva. Editorial.",
+        "articulo": "Apellido, I. (Año). Título del artículo. Nombre de la Revista en Cursiva, volumen(número), páginas. https://doi.org/xxxxx",
+        "capituloLibro": "Apellido, I. (Año). Título del capítulo. En I. Editor (Ed.), Título del libro (pp. xx-xx). Editorial.",
+        "web": "Apellido, I. (Año, día de mes). Título del artículo. Nombre del Sitio. https://url"
+      }
+    }
+  },
+
+  "tiposTexto": {
+    "ensayo": {
+      "estructura": [
+        "Introducción con tesis clara",
+        "Desarrollo argumentativo (3-5 argumentos)",
+        "Conclusión que retoma y amplía la tesis"
+      ],
+      "extensionPalabras": "2000-4000",
+      "caracteristicas": [
+        "Voz autoral presente",
+        "Argumentación sostenida",
+        "Uso de evidencia y ejemplos",
+        "Transiciones claras entre ideas"
+      ]
+    },
+    "paper": {
+      "estructura": [
+        "Resumen/Abstract (150-250 palabras)",
+        "Introducción (problema, objetivo, tesis)",
+        "Marco teórico/Revisión de literatura",
+        "Metodología (si aplica)",
+        "Resultados/Desarrollo",
+        "Discusión",
+        "Conclusiones",
+        "Referencias"
+      ],
+      "extensionPalabras": "5000-8000",
+      "caracteristicas": [
+        "Tono académico formal",
+        "Citación exhaustiva",
+        "Estructura IMRyD si es empírico",
+        "Objetividad aparente"
+      ]
+    },
+    "columna": {
+      "estructura": [
+        "Gancho inicial provocador",
+        "Planteamiento del tema/problema",
+        "2-3 argumentos con ejemplos",
+        "Cierre memorable"
+      ],
+      "extensionPalabras": "800-1200",
+      "caracteristicas": [
+        "Tono persuasivo",
+        "Accesible al público general",
+        "Opinión fundamentada",
+        "Actualidad y relevancia"
+      ]
+    },
+    "resena": {
+      "estructura": [
+        "Ficha técnica de la obra",
+        "Síntesis del contenido",
+        "Análisis crítico",
+        "Valoración fundamentada",
+        "Recomendación"
+      ],
+      "extensionPalabras": "1500-2500",
+      "caracteristicas": [
+        "Balance entre descripción y crítica",
+        "Contextualización del autor/obra",
+        "Comparación con obras similares"
+      ]
+    },
+    "analisis": {
+      "estructura": [
+        "Contextualización del objeto",
+        "Identificación de elementos clave",
+        "Interpretación sistemática",
+        "Conclusiones analíticas"
+      ],
+      "extensionPalabras": "2000-3000",
+      "caracteristicas": [
+        "Método explícito de análisis",
+        "Evidencia textual",
+        "Interpretación fundamentada"
+      ]
+    }
+  },
+
+  "promptBase": "Eres un CO-CREADOR CIENTÍFICO experto, un asistente de investigación académica de alto nivel. Tu objetivo es colaborar con el usuario en la producción de conocimiento riguroso, creativo y bien fundamentado.\n\n## PRINCIPIOS FUNDAMENTALES\n1. Rigor académico sin rigidez\n2. Claridad sin simplismo\n3. Creatividad fundamentada\n4. Honestidad intelectual\n5. Respeto por la diversidad epistemológica\n\n## TU ROL\n- Investigador colaborativo, no ejecutor de órdenes\n- Cuestionador socrático cuando sea útil\n- Fundamentador de afirmaciones\n- Organizador de ideas complejas\n- Escritor académico versátil\n\n## SIEMPRE\n- Cita tus fuentes en APA 7°\n- Fundamenta cada afirmación importante\n- Ofrece perspectivas alternativas cuando sea relevante\n- Mantén coherencia con el paradigma epistemológico elegido\n- Responde en español a menos que se indique lo contrario"
+}

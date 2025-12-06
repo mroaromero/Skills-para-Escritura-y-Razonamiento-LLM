@@ -1,0 +1,96 @@
+version: '3.8'
+
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: co-creador-cientifico
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      # Configuración básica
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - NODE_ENV=production
+
+      # Zona horaria
+      - GENERIC_TIMEZONE=America/Santiago
+      - TZ=America/Santiago
+
+      # Seguridad (cambiar en producción)
+      - N8N_BASIC_AUTH_ACTIVE=true
+      - N8N_BASIC_AUTH_USER=admin
+      - N8N_BASIC_AUTH_PASSWORD=tu_password_seguro
+
+      # Webhooks
+      - WEBHOOK_URL=http://localhost:5678/
+      - N8N_ENDPOINT_WEBHOOK=webhook
+      - N8N_ENDPOINT_WEBHOOK_TEST=webhook-test
+
+      # Permitir ejecución de código
+      - NODE_FUNCTION_ALLOW_BUILTIN=*
+      - NODE_FUNCTION_ALLOW_EXTERNAL=*
+
+      # Logs
+      - N8N_LOG_LEVEL=info
+
+    volumes:
+      # Datos de n8n
+      - n8n_data:/home/node/.n8n
+
+      # Base de conocimiento (tus archivos .txt)
+      - ./knowledge-base:/data/knowledge-base:ro
+
+      # Memoria del sistema
+      - ./memory:/data/memory
+
+      # Exportaciones
+      - ./exports:/data/exports
+
+      # Archivos subidos por usuarios
+      - ./uploads:/data/uploads
+
+    networks:
+      - co-creador-network
+
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:5678/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Opcional: Qdrant para búsqueda vectorial (memoria semántica)
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: qdrant-memoria
+    restart: unless-stopped
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - co-creador-network
+    profiles:
+      - vectordb
+
+  # Opcional: Pandoc para conversión de documentos
+  pandoc:
+    image: pandoc/latex:latest
+    container_name: pandoc-converter
+    volumes:
+      - ./exports:/data
+    networks:
+      - co-creador-network
+    profiles:
+      - export
+    command: ["tail", "-f", "/dev/null"]  # Mantener corriendo
+
+volumes:
+  n8n_data:
+  qdrant_data:
+
+networks:
+  co-creador-network:
+    driver: bridge

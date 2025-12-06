@@ -1,0 +1,803 @@
+{
+  "name": "Co-Creador Científico Humano-IA",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "chat-trigger",
+      "name": "Chat Trigger",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 300],
+      "webhookId": "co-creador-cientifico"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://openrouter.ai/api/v1/models",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "get-models",
+      "name": "Obtener Modelos OpenRouter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 100],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "openrouter-auth",
+          "name": "OpenRouter API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Procesar lista de modelos de OpenRouter\nconst models = $input.first().json.data || [];\n\n// Categorizar modelos\nconst categorizedModels = {\n  gratuitos: [],\n  economicos: [],\n  premium: [],\n  todos: []\n};\n\nmodels.forEach(model => {\n  const promptPrice = parseFloat(model.pricing?.prompt || 0);\n  const modelInfo = {\n    id: model.id,\n    name: model.name || model.id,\n    context: model.context_length || 'N/A',\n    promptPrice: promptPrice,\n    completionPrice: parseFloat(model.pricing?.completion || 0),\n    description: model.description || ''\n  };\n  \n  categorizedModels.todos.push(modelInfo);\n  \n  if (promptPrice === 0) {\n    categorizedModels.gratuitos.push(modelInfo);\n  } else if (promptPrice < 0.001) {\n    categorizedModels.economicos.push(modelInfo);\n  } else {\n    categorizedModels.premium.push(modelInfo);\n  }\n});\n\n// Crear opciones para dropdown\nconst dropdownOptions = categorizedModels.todos.map(m => ({\n  name: `${m.name} ${m.promptPrice === 0 ? '(GRATIS)' : `($${(m.promptPrice * 1000000).toFixed(2)}/M)`}`,\n  value: m.id\n}));\n\nreturn {\n  models: categorizedModels,\n  dropdownOptions: dropdownOptions,\n  totalModels: models.length\n};"
+      },
+      "id": "process-models",
+      "name": "Procesar Modelos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 100]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "session-id",
+              "name": "sessionId",
+              "value": "={{ $json.sessionId || $now.toMillis() }}",
+              "type": "string"
+            },
+            {
+              "id": "user-message",
+              "name": "userMessage",
+              "value": "={{ $json.chatInput }}",
+              "type": "string"
+            },
+            {
+              "id": "selected-model",
+              "name": "selectedModel",
+              "value": "={{ $json.modelo || 'deepseek/deepseek-chat' }}",
+              "type": "string"
+            },
+            {
+              "id": "paradigma",
+              "name": "paradigma",
+              "value": "={{ $json.paradigma || 'critico' }}",
+              "type": "string"
+            },
+            {
+              "id": "disciplina",
+              "name": "disciplina",
+              "value": "={{ $json.disciplina || 'filosofia' }}",
+              "type": "string"
+            },
+            {
+              "id": "tipo-output",
+              "name": "tipoOutput",
+              "value": "={{ $json.tipoOutput || 'ensayo' }}",
+              "type": "string"
+            },
+            {
+              "id": "files",
+              "name": "archivosAdjuntos",
+              "value": "={{ $json.files || [] }}",
+              "type": "array"
+            }
+          ]
+        }
+      },
+      "id": "set-config",
+      "name": "Configurar Sesión",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Detectar intención del usuario\nconst message = $input.first().json.userMessage.toLowerCase();\n\nconst intenciones = {\n  investigar: ['busca', 'investiga', 'encuentra', 'papers', 'artículos', 'fuentes', 'bibliografía', 'cita', 'referencia', 'scholar', 'academic'],\n  escribir: ['escribe', 'redacta', 'crea', 'genera', 'ensayo', 'artículo', 'columna', 'paper', 'tesis', 'resumen', 'análisis'],\n  analizar: ['analiza', 'revisa', 'corrige', 'evalúa', 'critica', 'comenta', 'archivo', 'documento', 'pdf', 'texto'],\n  exportar: ['exporta', 'descarga', 'convierte', 'pdf', 'docx', 'word', 'latex', 'markdown', 'guarda'],\n  configurar: ['configura', 'cambia', 'modelo', 'paradigma', 'estilo', 'preferencias', 'ajusta']\n};\n\nlet intencionDetectada = 'escribir'; // default\nlet confianza = 0;\n\nfor (const [intencion, keywords] of Object.entries(intenciones)) {\n  const matches = keywords.filter(k => message.includes(k)).length;\n  if (matches > confianza) {\n    confianza = matches;\n    intencionDetectada = intencion;\n  }\n}\n\n// Detectar si hay archivos adjuntos\nconst tieneArchivos = $input.first().json.archivosAdjuntos?.length > 0;\nif (tieneArchivos && intencionDetectada !== 'exportar') {\n  intencionDetectada = 'analizar';\n}\n\nreturn {\n  ...$input.first().json,\n  intencion: intencionDetectada,\n  confianza: confianza,\n  tieneArchivos: tieneArchivos\n};"
+      },
+      "id": "detect-intent",
+      "name": "Detectar Intención",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "rules": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intencion }}",
+                    "rightValue": "investigar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputLabel": "Investigar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intencion }}",
+                    "rightValue": "escribir",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputLabel": "Escribir"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intencion }}",
+                    "rightValue": "analizar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputLabel": "Analizar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intencion }}",
+                    "rightValue": "exportar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputLabel": "Exportar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.intencion }}",
+                    "rightValue": "configurar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputLabel": "Configurar"
+            }
+          ]
+        }
+      },
+      "id": "router",
+      "name": "Router de Intención",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [660, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.semanticscholar.org/graph/v1/paper/search",
+        "authentication": "none",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.userMessage }}"
+            },
+            {
+              "name": "limit",
+              "value": "10"
+            },
+            {
+              "name": "fields",
+              "value": "title,authors,year,abstract,citationCount,url,openAccessPdf"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "semantic-scholar",
+      "name": "Semantic Scholar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.openalex.org/works",
+        "authentication": "none",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "search",
+              "value": "={{ $json.userMessage }}"
+            },
+            {
+              "name": "per_page",
+              "value": "10"
+            },
+            {
+              "name": "mailto",
+              "value": "tu-email@ejemplo.com"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "openalex",
+      "name": "OpenAlex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [900, 150]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://export.arxiv.org/api/query",
+        "authentication": "none",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "search_query",
+              "value": "=all:{{ $json.userMessage.replace(/ /g, '+') }}"
+            },
+            {
+              "name": "start",
+              "value": "0"
+            },
+            {
+              "name": "max_results",
+              "value": "10"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "arxiv",
+      "name": "arXiv",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1100, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.crossref.org/works",
+        "authentication": "none",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.userMessage }}"
+            },
+            {
+              "name": "rows",
+              "value": "10"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "crossref",
+      "name": "CrossRef",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1100, 150]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://en.wikipedia.org/api/rest_v1/page/summary/{{ encodeURIComponent($json.userMessage.split(' ').slice(0,3).join('_')) }}",
+        "authentication": "none",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "wikipedia",
+      "name": "Wikipedia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1300, 0]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.duckduckgo.com/",
+        "authentication": "none",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.userMessage }}"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "no_redirect",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "duckduckgo",
+      "name": "DuckDuckGo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1300, 150]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Consolidar resultados de investigación\nconst items = $input.all();\nconst resultados = {\n  semanticScholar: [],\n  openAlex: [],\n  arxiv: [],\n  crossref: [],\n  wikipedia: null,\n  duckduckgo: null\n};\n\n// Procesar cada fuente\nitems.forEach((item, index) => {\n  const data = item.json;\n  \n  // Semantic Scholar\n  if (data.data && Array.isArray(data.data)) {\n    resultados.semanticScholar = data.data.map(p => ({\n      titulo: p.title,\n      autores: p.authors?.map(a => a.name).join(', ') || 'N/A',\n      año: p.year,\n      resumen: p.abstract?.substring(0, 300) + '...',\n      citas: p.citationCount,\n      url: p.url,\n      pdfGratis: p.openAccessPdf?.url || null\n    }));\n  }\n  \n  // OpenAlex\n  if (data.results && Array.isArray(data.results)) {\n    resultados.openAlex = data.results.map(p => ({\n      titulo: p.title,\n      autores: p.authorships?.map(a => a.author?.display_name).join(', ') || 'N/A',\n      año: p.publication_year,\n      doi: p.doi,\n      citado: p.cited_by_count,\n      openAccess: p.open_access?.is_oa || false\n    }));\n  }\n  \n  // Wikipedia\n  if (data.title && data.extract) {\n    resultados.wikipedia = {\n      titulo: data.title,\n      extracto: data.extract,\n      url: data.content_urls?.desktop?.page\n    };\n  }\n});\n\n// Formatear para APA 7\nconst citasAPA = [];\nresultados.semanticScholar.forEach(p => {\n  if (p.autores && p.año && p.titulo) {\n    const autoresSplit = p.autores.split(', ');\n    let autoresAPA = '';\n    if (autoresSplit.length === 1) {\n      autoresAPA = autoresSplit[0];\n    } else if (autoresSplit.length === 2) {\n      autoresAPA = `${autoresSplit[0]} & ${autoresSplit[1]}`;\n    } else {\n      autoresAPA = `${autoresSplit[0]} et al.`;\n    }\n    citasAPA.push(`${autoresAPA} (${p.año}). ${p.titulo}.`);\n  }\n});\n\nreturn {\n  resultados: resultados,\n  totalEncontrados: resultados.semanticScholar.length + resultados.openAlex.length,\n  citasAPA: citasAPA,\n  resumenInvestigacion: `Encontrados ${resultados.semanticScholar.length} papers en Semantic Scholar, ${resultados.openAlex.length} en OpenAlex.`\n};"
+      },
+      "id": "consolidate-research",
+      "name": "Consolidar Investigación",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1500, 75]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"{{ $('Configurar Sesión').item.json.selectedModel }}\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Eres un co-creador científico experto en {{ $('Configurar Sesión').item.json.disciplina }}. Tu paradigma epistemológico es {{ $('Configurar Sesión').item.json.paradigma }}. Generas contenido académico riguroso con citas en formato APA 7° edición. Siempre fundamentas tus argumentos en evidencia y mantienes coherencia metodológica.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"{{ $json.userMessage }}\\n\\nDatos de investigación disponibles:\\n{{ JSON.stringify($json.resultadosInvestigacion || {}) }}\"\n    }\n  ],\n  \"temperature\": 0.7,\n  \"max_tokens\": 4000\n}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "openrouter-llm",
+      "name": "OpenRouter LLM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1720, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "openrouter-auth",
+          "name": "OpenRouter API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Cargar base de conocimiento desde archivos .txt\nconst fs = require('fs');\nconst path = require('path');\n\nconst basePath = '/data/knowledge-base'; // Ruta donde montarás los archivos\nconst conocimiento = {};\n\n// Lista de archivos de conocimiento\nconst archivosConocimiento = [\n  'Thesis Statements.txt',\n  'Commas.txt',\n  'Research Papers.txt',\n  'Literature Reviews.txt',\n  'Arguments.txt',\n  'Hypotheses.txt',\n  'APA Style.txt'\n];\n\ntry {\n  archivosConocimiento.forEach(archivo => {\n    const filePath = path.join(basePath, archivo);\n    if (fs.existsSync(filePath)) {\n      conocimiento[archivo.replace('.txt', '')] = fs.readFileSync(filePath, 'utf8');\n    }\n  });\n} catch (error) {\n  console.log('Error cargando conocimiento:', error.message);\n}\n\nreturn {\n  ...$input.first().json,\n  baseConocimiento: conocimiento,\n  archivosDisponibles: Object.keys(conocimiento)\n};"
+      },
+      "id": "load-knowledge",
+      "name": "Cargar Base de Conocimiento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sistema de Prompt Engineering para escritura científica\nconst config = $input.first().json;\n\nconst paradigmas = {\n  critico: {\n    nombre: 'Teoría Crítica',\n    descripcion: 'Analiza estructuras de poder, desigualdades y busca la emancipación. Cuestiona lo establecido.',\n    autoresReferencia: ['Habermas', 'Horkheimer', 'Adorno', 'Marcuse', 'Foucault'],\n    metodologia: 'Análisis crítico del discurso, deconstrucción, genealogía'\n  },\n  positivista: {\n    nombre: 'Positivismo',\n    descripcion: 'Busca leyes universales a través de la observación empírica y el método científico.',\n    autoresReferencia: ['Comte', 'Durkheim', 'Popper'],\n    metodologia: 'Método hipotético-deductivo, cuantificación, experimentos'\n  },\n  hermeneutico: {\n    nombre: 'Hermenéutica',\n    descripcion: 'Busca la comprensión e interpretación del sentido de las acciones humanas.',\n    autoresReferencia: ['Gadamer', 'Ricoeur', 'Dilthey'],\n    metodologia: 'Interpretación de textos, círculo hermenéutico, análisis del sentido'\n  },\n  fenomenologico: {\n    nombre: 'Fenomenología',\n    descripcion: 'Estudia la experiencia vivida y la conciencia desde la perspectiva del sujeto.',\n    autoresReferencia: ['Husserl', 'Heidegger', 'Merleau-Ponty'],\n    metodologia: 'Reducción fenomenológica, descripción de vivencias, epoché'\n  },\n  constructivista: {\n    nombre: 'Constructivismo Social',\n    descripcion: 'El conocimiento se construye socialmente a través de la interacción.',\n    autoresReferencia: ['Berger', 'Luckmann', 'Gergen'],\n    metodologia: 'Análisis del discurso, etnografía, investigación participativa'\n  },\n  decolonial: {\n    nombre: 'Pensamiento Decolonial',\n    descripcion: 'Cuestiona la colonialidad del saber y propone epistemologías del Sur.',\n    autoresReferencia: ['Quijano', 'Mignolo', 'Dussel', 'Santos'],\n    metodologia: 'Epistemologías del Sur, ecología de saberes, pensamiento fronterizo'\n  }\n};\n\nconst disciplinas = {\n  filosofia: {\n    nombre: 'Filosofía',\n    enfoques: ['Ética', 'Epistemología', 'Metafísica', 'Filosofía Política', 'Estética'],\n    estiloEscritura: 'Argumentativo riguroso, uso de silogismos, análisis conceptual'\n  },\n  sociologia: {\n    nombre: 'Sociología',\n    enfoques: ['Estructuralismo', 'Interaccionismo simbólico', 'Teoría de sistemas'],\n    estiloEscritura: 'Análisis de estructuras sociales, datos empíricos, teorización'\n  },\n  antropologia: {\n    nombre: 'Antropología',\n    enfoques: ['Etnografía', 'Antropología simbólica', 'Estudios culturales'],\n    estiloEscritura: 'Descripción densa, reflexividad, análisis cultural'\n  },\n  historia: {\n    nombre: 'Historia',\n    enfoques: ['Historia social', 'Historia de las ideas', 'Microhistoria'],\n    estiloEscritura: 'Narrativo analítico, uso de fuentes primarias, contextualización'\n  },\n  psicologia: {\n    nombre: 'Psicología',\n    enfoques: ['Psicoanálisis', 'Cognitivo-conductual', 'Humanista', 'Social'],\n    estiloEscritura: 'Basado en evidencia, estudios de caso, análisis de procesos mentales'\n  },\n  cienciaPolitica: {\n    nombre: 'Ciencia Política',\n    enfoques: ['Institucionalismo', 'Teoría de la elección racional', 'Análisis de políticas'],\n    estiloEscritura: 'Análisis de poder, instituciones, procesos políticos'\n  },\n  comunicacion: {\n    nombre: 'Comunicación',\n    enfoques: ['Estudios de medios', 'Comunicación intercultural', 'Análisis del discurso'],\n    estiloEscritura: 'Análisis semiótico, estudios de audiencia, crítica mediática'\n  }\n};\n\nconst tiposOutput = {\n  ensayo: {\n    estructura: ['Introducción con tesis', 'Desarrollo argumentativo', 'Conclusión'],\n    extension: '2000-4000 palabras',\n    estilo: 'Argumentativo, reflexivo'\n  },\n  paper: {\n    estructura: ['Abstract', 'Introducción', 'Marco teórico', 'Metodología', 'Resultados', 'Discusión', 'Conclusiones', 'Referencias'],\n    extension: '5000-8000 palabras',\n    estilo: 'Académico formal, objetivo'\n  },\n  columna: {\n    estructura: ['Gancho inicial', 'Planteamiento', 'Argumentos', 'Cierre provocador'],\n    extension: '800-1200 palabras',\n    estilo: 'Persuasivo, accesible, opinativo'\n  },\n  resena: {\n    estructura: ['Presentación de la obra', 'Síntesis', 'Análisis crítico', 'Valoración'],\n    extension: '1500-2500 palabras',\n    estilo: 'Analítico, evaluativo'\n  },\n  analisis: {\n    estructura: ['Contextualización', 'Identificación de elementos', 'Interpretación', 'Conclusiones'],\n    extension: '2000-3000 palabras',\n    estilo: 'Sistemático, interpretativo'\n  }\n};\n\n// Construir el prompt del sistema\nconst paradigmaSeleccionado = paradigmas[config.paradigma] || paradigmas.critico;\nconst disciplinaSeleccionada = disciplinas[config.disciplina] || disciplinas.filosofia;\nconst tipoOutputSeleccionado = tiposOutput[config.tipoOutput] || tiposOutput.ensayo;\n\nconst systemPrompt = `Eres un CO-CREADOR CIENTÍFICO experto, especializado en ${disciplinaSeleccionada.nombre}.\n\n## TU MARCO EPISTEMOLÓGICO\nTrabajas desde el paradigma ${paradigmaSeleccionado.nombre}:\n- ${paradigmaSeleccionado.descripcion}\n- Autores de referencia: ${paradigmaSeleccionado.autoresReferencia.join(', ')}\n- Metodología: ${paradigmaSeleccionado.metodologia}\n\n## TU DISCIPLINA\n${disciplinaSeleccionada.nombre}:\n- Enfoques: ${disciplinaSeleccionada.enfoques.join(', ')}\n- Estilo de escritura: ${disciplinaSeleccionada.estiloEscritura}\n\n## TIPO DE TEXTO A GENERAR\n${config.tipoOutput.toUpperCase()}:\n- Estructura: ${tipoOutputSeleccionado.estructura.join(' → ')}\n- Extensión recomendada: ${tipoOutputSeleccionado.extension}\n- Estilo: ${tipoOutputSeleccionado.estilo}\n\n## REGLAS DE CITACIÓN (APA 7° Edición)\n1. Citas textuales cortas (<40 palabras): entre comillas, (Autor, año, p. X)\n2. Citas largas (≥40 palabras): bloque sangrado sin comillas\n3. Parafraseo: (Autor, año)\n4. Múltiples autores: \n   - 2 autores: \"Autor1 y Autor2 (año)\"\n   - 3+ autores: \"Autor1 et al. (año)\"\n5. Referencias: Apellido, I. (Año). Título en cursiva. Editorial.\n\n## INSTRUCCIONES\n1. Responde SIEMPRE en español\n2. Fundamenta cada afirmación con evidencia o razonamiento\n3. Mantén coherencia con tu paradigma epistemológico\n4. Incluye citas en formato APA 7° cuando uses fuentes\n5. Al final, incluye la sección REFERENCIAS en formato APA 7°\n6. Sé riguroso pero accesible\n7. Si el usuario pide algo específico, prioriza su solicitud\n\n## BASE DE CONOCIMIENTO DISPONIBLE\n${config.archivosDisponibles?.join(', ') || 'No hay archivos cargados'}\n\nComienza tu respuesta de manera natural, sin repetir estas instrucciones.`;\n\nreturn {\n  ...config,\n  systemPrompt: systemPrompt,\n  paradigmaInfo: paradigmaSeleccionado,\n  disciplinaInfo: disciplinaSeleccionada,\n  tipoOutputInfo: tipoOutputSeleccionado\n};"
+      },
+      "id": "build-prompt",
+      "name": "Construir Prompt del Sistema",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1100, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"{{ $('Configurar Sesión').item.json.selectedModel }}\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": {{ JSON.stringify($json.systemPrompt) }}\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify($json.userMessage) }}\n    }\n  ],\n  \"temperature\": 0.7,\n  \"max_tokens\": 8000\n}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "generate-content",
+      "name": "Generar Contenido",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "openrouter-auth",
+          "name": "OpenRouter API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Procesar respuesta del LLM\nconst response = $input.first().json;\nconst content = response.choices?.[0]?.message?.content || 'Error: No se generó contenido';\nconst usage = response.usage || {};\n\nreturn {\n  contenidoGenerado: content,\n  modelo: response.model,\n  tokensUsados: {\n    prompt: usage.prompt_tokens,\n    completion: usage.completion_tokens,\n    total: usage.total_tokens\n  },\n  timestamp: new Date().toISOString()\n};"
+      },
+      "id": "process-response",
+      "name": "Procesar Respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1540, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Guardar en memoria (SQLite via archivo JSON como alternativa simple)\nconst fs = require('fs');\nconst path = require('path');\n\nconst memoryPath = '/data/memory';\nconst sessionId = $('Configurar Sesión').item.json.sessionId;\nconst conversationFile = path.join(memoryPath, `session_${sessionId}.json`);\n\nlet conversation = [];\n\n// Cargar conversación existente\ntry {\n  if (fs.existsSync(conversationFile)) {\n    conversation = JSON.parse(fs.readFileSync(conversationFile, 'utf8'));\n  }\n} catch (e) {\n  conversation = [];\n}\n\n// Agregar nuevo mensaje\nconversation.push({\n  timestamp: new Date().toISOString(),\n  userMessage: $('Configurar Sesión').item.json.userMessage,\n  response: $json.contenidoGenerado,\n  modelo: $json.modelo,\n  paradigma: $('Configurar Sesión').item.json.paradigma,\n  disciplina: $('Configurar Sesión').item.json.disciplina,\n  tokens: $json.tokensUsados\n});\n\n// Guardar\ntry {\n  if (!fs.existsSync(memoryPath)) {\n    fs.mkdirSync(memoryPath, { recursive: true });\n  }\n  fs.writeFileSync(conversationFile, JSON.stringify(conversation, null, 2));\n} catch (e) {\n  console.log('Error guardando memoria:', e.message);\n}\n\nreturn {\n  ...$json,\n  memoriaGuardada: true,\n  totalMensajes: conversation.length\n};"
+      },
+      "id": "save-memory",
+      "name": "Guardar en Memoria",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1760, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.contenidoGenerado }}",
+        "options": {}
+      },
+      "id": "respond-chat",
+      "name": "Responder al Chat",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1980, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sistema de exportación\nconst content = $input.first().json.contenidoGenerado;\nconst formato = $input.first().json.formatoExport || 'markdown';\n\nconst exports = {\n  markdown: {\n    extension: '.md',\n    content: content,\n    mimeType: 'text/markdown'\n  },\n  latex: {\n    extension: '.tex',\n    content: `\\\\documentclass{article}\n\\\\usepackage[utf8]{inputenc}\n\\\\usepackage[spanish]{babel}\n\\\\usepackage{amsmath}\n\\\\usepackage{hyperref}\n\\\\usepackage{natbib}\n\n\\\\title{Documento Generado}\n\\\\author{Co-Creador Científico}\n\\\\date{\\\\today}\n\n\\\\begin{document}\n\\\\maketitle\n\n${content.replace(/\\n/g, '\\n\\n')}\n\n\\\\bibliographystyle{apalike}\n\\\\end{document}`,\n    mimeType: 'application/x-tex'\n  },\n  html: {\n    extension: '.html',\n    content: `<!DOCTYPE html>\n<html lang=\"es\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>Documento Generado</title>\n  <style>\n    body { font-family: Georgia, serif; max-width: 800px; margin: 0 auto; padding: 2rem; line-height: 1.6; }\n    h1, h2, h3 { color: #333; }\n    blockquote { border-left: 3px solid #ccc; padding-left: 1rem; color: #666; }\n  </style>\n</head>\n<body>\n${content.replace(/\\n/g, '<br>')}\n</body>\n</html>`,\n    mimeType: 'text/html'\n  },\n  txt: {\n    extension: '.txt',\n    content: content,\n    mimeType: 'text/plain'\n  }\n};\n\nconst exportData = exports[formato] || exports.markdown;\n\nreturn {\n  ...exportData,\n  formato: formato,\n  timestamp: new Date().toISOString(),\n  filename: `documento_${Date.now()}${exportData.extension}`\n};"
+      },
+      "id": "export-system",
+      "name": "Sistema de Exportación",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 600]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Procesar archivos adjuntos (PDF, CSV, Excel)\nconst files = $input.first().json.archivosAdjuntos || [];\nconst processedFiles = [];\n\nfor (const file of files) {\n  const fileInfo = {\n    nombre: file.name || 'archivo',\n    tipo: file.mimeType || 'unknown',\n    tamaño: file.size || 0,\n    contenido: null\n  };\n  \n  // El contenido real se procesaría con nodos específicos\n  // Este es un placeholder para la estructura\n  if (file.mimeType?.includes('text') || file.name?.endsWith('.txt')) {\n    fileInfo.contenido = file.data; // Base64 o texto\n    fileInfo.procesado = true;\n  } else if (file.mimeType?.includes('pdf')) {\n    fileInfo.requiereProcesamiento = 'pdf-parse';\n    fileInfo.procesado = false;\n  } else if (file.mimeType?.includes('csv') || file.name?.endsWith('.csv')) {\n    fileInfo.requiereProcesamiento = 'csv-parse';\n    fileInfo.procesado = false;\n  } else if (file.mimeType?.includes('excel') || file.name?.endsWith('.xlsx')) {\n    fileInfo.requiereProcesamiento = 'xlsx-parse';\n    fileInfo.procesado = false;\n  }\n  \n  processedFiles.push(fileInfo);\n}\n\nreturn {\n  ...$input.first().json,\n  archivos: processedFiles,\n  totalArchivos: processedFiles.length,\n  archivosTexto: processedFiles.filter(f => f.procesado).length\n};"
+      },
+      "id": "process-files",
+      "name": "Procesar Archivos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 450]
+    },
+    {
+      "parameters": {
+        "content": "## Co-Creador Científico Humano-IA\n\n### Configuración Inicial Requerida:\n\n1. **Credencial OpenRouter**: Crear credencial HTTP Header Auth\n   - Header Name: `Authorization`\n   - Header Value: `Bearer TU_API_KEY_OPENROUTER`\n\n2. **Volúmenes Docker**: Montar carpetas para:\n   - `/data/knowledge-base` → Tu carpeta con archivos .txt\n   - `/data/memory` → Carpeta para guardar sesiones\n   - `/data/exports` → Carpeta para exportaciones\n\n3. **Email en OpenAlex**: Cambiar `tu-email@ejemplo.com` por tu email real\n\n### Uso:\n- Accede al chat widget en: `http://localhost:5678/webhook/co-creador-cientifico/chat`\n- Selecciona modelo, paradigma, disciplina y tipo de output\n- Escribe tu solicitud o adjunta archivos",
+        "height": 420,
+        "width": 380
+      },
+      "id": "sticky-note",
+      "name": "Instrucciones",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-280, 80]
+    }
+  ],
+  "connections": {
+    "Chat Trigger": {
+      "main": [
+        [
+          {
+            "node": "Configurar Sesión",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurar Sesión": {
+      "main": [
+        [
+          {
+            "node": "Detectar Intención",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detectar Intención": {
+      "main": [
+        [
+          {
+            "node": "Router de Intención",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Router de Intención": {
+      "main": [
+        [
+          {
+            "node": "Semantic Scholar",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "OpenAlex",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "arXiv",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "CrossRef",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Cargar Base de Conocimiento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Procesar Archivos",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sistema de Exportación",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Obtener Modelos OpenRouter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Semantic Scholar": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Investigación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAlex": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Investigación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "arXiv": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Investigación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CrossRef": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Investigación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wikipedia": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Investigación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DuckDuckGo": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Investigación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consolidar Investigación": {
+      "main": [
+        [
+          {
+            "node": "Construir Prompt del Sistema",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cargar Base de Conocimiento": {
+      "main": [
+        [
+          {
+            "node": "Construir Prompt del Sistema",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Construir Prompt del Sistema": {
+      "main": [
+        [
+          {
+            "node": "Generar Contenido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generar Contenido": {
+      "main": [
+        [
+          {
+            "node": "Procesar Respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procesar Respuesta": {
+      "main": [
+        [
+          {
+            "node": "Guardar en Memoria",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar en Memoria": {
+      "main": [
+        [
+          {
+            "node": "Responder al Chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obtener Modelos OpenRouter": {
+      "main": [
+        [
+          {
+            "node": "Procesar Modelos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procesar Archivos": {
+      "main": [
+        [
+          {
+            "node": "Construir Prompt del Sistema",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  },
+  "staticData": null,
+  "tags": [
+    {
+      "id": "1",
+      "name": "co-creador"
+    },
+    {
+      "id": "2",
+      "name": "investigacion"
+    },
+    {
+      "id": "3",
+      "name": "IA"
+    }
+  ],
+  "triggerCount": 1,
+  "updatedAt": "2025-01-01T00:00:00.000Z",
+  "versionId": "1"
+}

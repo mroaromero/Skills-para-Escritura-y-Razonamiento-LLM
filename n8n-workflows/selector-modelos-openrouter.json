@@ -1,0 +1,125 @@
+{
+  "name": "Selector de Modelos OpenRouter",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "modelos-disponibles",
+        "options": {}
+      },
+      "id": "webhook-modelos",
+      "name": "Webhook Modelos",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 300],
+      "webhookId": "modelos-openrouter"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://openrouter.ai/api/v1/models",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "fetch-models",
+      "name": "Obtener Modelos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [220, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "openrouter-auth",
+          "name": "OpenRouter API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Procesar y categorizar modelos de OpenRouter\nconst rawModels = $input.first().json.data || [];\n\nconst modelos = {\n  gratuitos: [],\n  economicos: [],\n  estandar: [],\n  premium: [],\n  razonamiento: [],\n  multimodal: []\n};\n\n// Modelos recomendados para investigación científica\nconst recomendadosCiencia = [\n  'anthropic/claude-3.5-sonnet',\n  'anthropic/claude-3-opus',\n  'openai/gpt-4o',\n  'openai/gpt-4-turbo',\n  'google/gemini-pro-1.5',\n  'deepseek/deepseek-chat',\n  'deepseek/deepseek-r1',\n  'meta-llama/llama-3.1-70b-instruct',\n  'mistralai/mistral-large',\n  'qwen/qwen-2.5-72b-instruct'\n];\n\nrawModels.forEach(model => {\n  const promptPrice = parseFloat(model.pricing?.prompt || 0) * 1000000; // Precio por millón\n  const completionPrice = parseFloat(model.pricing?.completion || 0) * 1000000;\n  \n  const modelInfo = {\n    id: model.id,\n    nombre: model.name || model.id.split('/').pop(),\n    proveedor: model.id.split('/')[0],\n    contexto: model.context_length || 4096,\n    precioPorMillon: {\n      input: promptPrice.toFixed(4),\n      output: completionPrice.toFixed(4)\n    },\n    esGratis: promptPrice === 0,\n    soportaVision: model.architecture?.modality?.includes('image') || false,\n    descripcion: model.description?.substring(0, 200) || '',\n    recomendadoCiencia: recomendadosCiencia.includes(model.id)\n  };\n  \n  // Categorizar\n  if (promptPrice === 0) {\n    modelos.gratuitos.push(modelInfo);\n  } else if (promptPrice < 0.5) {\n    modelos.economicos.push(modelInfo);\n  } else if (promptPrice < 5) {\n    modelos.estandar.push(modelInfo);\n  } else {\n    modelos.premium.push(modelInfo);\n  }\n  \n  // Modelos de razonamiento\n  if (model.id.includes('r1') || model.id.includes('reasoning') || model.id.includes('o1') || model.id.includes('o3')) {\n    modelos.razonamiento.push(modelInfo);\n  }\n  \n  // Modelos multimodales\n  if (modelInfo.soportaVision) {\n    modelos.multimodal.push(modelInfo);\n  }\n});\n\n// Ordenar por precio (más baratos primero)\nObject.keys(modelos).forEach(cat => {\n  modelos[cat].sort((a, b) => parseFloat(a.precioPorMillon.input) - parseFloat(b.precioPorMillon.input));\n});\n\n// Crear dropdown para n8n\nconst dropdownOptions = [];\n\n// Primero los gratuitos\nif (modelos.gratuitos.length > 0) {\n  dropdownOptions.push({ name: '--- GRATUITOS ---', value: '' });\n  modelos.gratuitos.slice(0, 15).forEach(m => {\n    dropdownOptions.push({\n      name: `[GRATIS] ${m.nombre} (${m.contexto.toLocaleString()} ctx)`,\n      value: m.id\n    });\n  });\n}\n\n// Económicos\nif (modelos.economicos.length > 0) {\n  dropdownOptions.push({ name: '--- ECONÓMICOS (<$0.50/M) ---', value: '' });\n  modelos.economicos.slice(0, 15).forEach(m => {\n    dropdownOptions.push({\n      name: `${m.nombre} - $${m.precioPorMillon.input}/M`,\n      value: m.id\n    });\n  });\n}\n\n// Estándar\nif (modelos.estandar.length > 0) {\n  dropdownOptions.push({ name: '--- ESTÁNDAR ($0.50-$5/M) ---', value: '' });\n  modelos.estandar.slice(0, 10).forEach(m => {\n    dropdownOptions.push({\n      name: `${m.nombre} - $${m.precioPorMillon.input}/M`,\n      value: m.id\n    });\n  });\n}\n\n// Premium\nif (modelos.premium.length > 0) {\n  dropdownOptions.push({ name: '--- PREMIUM (>$5/M) ---', value: '' });\n  modelos.premium.slice(0, 10).forEach(m => {\n    dropdownOptions.push({\n      name: `${m.nombre} - $${m.precioPorMillon.input}/M`,\n      value: m.id\n    });\n  });\n}\n\n// Razonamiento\nif (modelos.razonamiento.length > 0) {\n  dropdownOptions.push({ name: '--- RAZONAMIENTO AVANZADO ---', value: '' });\n  modelos.razonamiento.forEach(m => {\n    dropdownOptions.push({\n      name: `[R1] ${m.nombre} - $${m.precioPorMillon.input}/M`,\n      value: m.id\n    });\n  });\n}\n\nreturn {\n  totalModelos: rawModels.length,\n  categorias: {\n    gratuitos: modelos.gratuitos.length,\n    economicos: modelos.economicos.length,\n    estandar: modelos.estandar.length,\n    premium: modelos.premium.length,\n    razonamiento: modelos.razonamiento.length,\n    multimodal: modelos.multimodal.length\n  },\n  modelos: modelos,\n  dropdownOptions: dropdownOptions,\n  recomendadosParaCiencia: rawModels\n    .filter(m => recomendadosCiencia.includes(m.id))\n    .map(m => ({\n      id: m.id,\n      nombre: m.name,\n      porque: m.id.includes('claude') ? 'Excelente razonamiento y escritura' :\n              m.id.includes('gpt-4') ? 'Muy versátil y preciso' :\n              m.id.includes('deepseek') ? 'Muy económico, buen rendimiento' :\n              m.id.includes('gemini') ? 'Gran contexto, multimodal' : 'Recomendado'\n    }))\n};"
+      },
+      "id": "process-models",
+      "name": "Procesar y Categorizar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              },
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "respond-models",
+      "name": "Responder con Modelos",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [660, 300]
+    },
+    {
+      "parameters": {
+        "content": "## Selector de Modelos OpenRouter\n\n### Endpoint:\n`GET /webhook/modelos-openrouter/modelos-disponibles`\n\n### Respuesta:\n- Lista categorizada de modelos\n- Dropdown listo para usar\n- Modelos recomendados para ciencia\n\n### Uso:\nLlama a este endpoint para obtener la lista actualizada de modelos disponibles con sus precios.",
+        "height": 280,
+        "width": 320
+      },
+      "id": "sticky-note",
+      "name": "Documentación",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-200, 200]
+    }
+  ],
+  "connections": {
+    "Webhook Modelos": {
+      "main": [
+        [
+          {
+            "node": "Obtener Modelos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Obtener Modelos": {
+      "main": [
+        [
+          {
+            "node": "Procesar y Categorizar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procesar y Categorizar": {
+      "main": [
+        [
+          {
+            "node": "Responder con Modelos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
